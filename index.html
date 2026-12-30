@@ -242,6 +242,10 @@ h1,h2,h3{font-family:var(--f-display);font-weight:400;text-wrap:balance;margin:0
 .visita .wa{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;border-bottom:1px solid var(--line);font-weight:600}
 .visita .wa span:last-child{color:var(--leaf);font-size:13.5px}
 
+.no3d{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:8px;padding:56px 24px;text-align:center}.no3d img{max-width:min(230px,60vw);max-height:26vh;object-fit:contain}.no3d p{margin:0;max-width:34ch;font-size:14px;color:var(--muted)}
+.insignia .totalbar,.insignia .savebar{padding-bottom:calc(66px + env(safe-area-inset-bottom,0px))}
+.insignia .pane{padding-bottom:180px}.insignia .toast{bottom:calc(142px + env(safe-area-inset-bottom,0px))}.insignia main{padding-bottom:64px}
+
 /* inicio */
 .hero{padding-block:22px 6px}
 .hero h2{font-size:clamp(26px,6vw,40px);line-height:1.1}
@@ -4689,7 +4693,8 @@ function buildBouquet(spec){
 /* =========================================================
    ESCENA (un solo visor 3D que se mueve entre pantallas)
    ========================================================= */
-let renderer,scene,camera,controls,current=null,ground,shadowCatcher,keyLight,needs=true,lastForma="",lastRad=0,autoRot=false,RO=null;
+if(/\.netlify\.app$/.test(location.hostname))document.documentElement.classList.add("insignia");
+let NO3D=false,renderer,scene,camera,controls,current=null,ground,shadowCatcher,keyLight,needs=true,lastForma="",lastRad=0,autoRot=false,RO=null;
 function shadowTex(){const c=document.createElement("canvas");c.width=c.height=128;const x=c.getContext("2d");const g=x.createRadialGradient(64,64,4,64,64,62);g.addColorStop(0,"rgba(20,30,20,.32)");g.addColorStop(1,"rgba(20,30,20,0)");x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)}
 function setupRenderer(r){r.outputColorSpace=THREE.SRGBColorSpace;r.toneMapping=THREE.NeutralToneMapping;r.toneMappingExposure=1.0;r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap}
 const ENVS=new WeakMap();
@@ -4722,13 +4727,14 @@ function initScene(){ // se prepara recién cuando hace falta ver un ramo en 3D:
   (function loop(){requestAnimationFrame(loop);if(!renderer.domElement.isConnected)return;controls.autoRotate=autoRot;if(controls.update())needs=true;if(autoRot)needs=true;if(needs){needs=false;renderer.render(scene,camera)}})();
 }
 function resize(){const el=renderer.domElement.parentElement;if(!el)return;const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();needs=true}
-function moveStage(to){initScene();const cv=renderer.domElement;to.prepend(cv);if(RO){RO.disconnect();RO.observe(to)}resize()}
+function hay3D(){if(NO3D)return false;try{initScene();return true}catch{NO3D=true;return false}}
+function moveStage(to){if(!hay3D()){if(!to.querySelector(".no3d"))to.insertAdjacentHTML("afterbegin",'<div class="no3d"><img alt=""><p>Este navegador no puede mostrar el ramo en 3D. El pedido funciona igual.</p></div>');return}const cv=renderer.domElement;to.prepend(cv);if(RO){RO.disconnect();RO.observe(to)}resize()}
 function disposeGroup(G){if(!G)return;G.userData.own.forEach(g=>g.dispose());G.userData.tex.forEach(t=>t.dispose());G.traverse(o=>{if(o.isInstancedMesh)o.dispose()});scene.remove(G)}
 function placeGround(G){const box=new THREE.Box3().setFromObject(G);const sph=box.getBoundingSphere(new THREE.Sphere());
   const gs=Math.max(box.max.x-box.min.x,box.max.z-box.min.z)*1.5+10;ground.position.set(sph.center.x,box.min.y+0.05,sph.center.z);ground.scale.set(gs,1,gs);
   shadowCatcher.position.set(sph.center.x,box.min.y+0.02,sph.center.z);shadowCatcher.scale.set(gs*2.5,1,gs*2.5);fitShadow(keyLight,box);return{box,sph}}
 function showSpec(spec,forceFit){
-  initScene();
+  if(!hay3D()){const f=THUMBS.get(thumbKey(VIEW==="pedido"&&CURRENT_ORDER?CURRENT_ORDER.ramo:B));document.querySelectorAll(".no3d img").forEach(i=>{i.hidden=!f;if(f)i.src=f});return}
   disposeGroup(current);current=buildBouquet(spec);scene.add(current);
   const{sph}=placeGround(current);
   if(forceFit||spec.forma!==lastForma||Math.abs(sph.radius-lastRad)/Math.max(lastRad,1)>0.18){fit(sph,spec.forma);lastForma=spec.forma;lastRad=sph.radius}
@@ -4737,7 +4743,7 @@ function showSpec(spec,forceFit){
 function fit(sph,forma){const r=Math.max(sph.radius,8);const d=r/Math.sin(THREE.MathUtils.degToRad(camera.fov/2))*(camera.aspect<0.8?1.22:1.0);
   const el=forma==="corona"?0.12:0.42;camera.position.set(sph.center.x,sph.center.y+Math.sin(el)*d,sph.center.z+Math.cos(el)*d);controls.target.copy(sph.center);
   controls.minDistance=r*0.9;controls.maxDistance=d*2.2;controls.update();needs=true}
-function snapshot(){renderer.render(scene,camera);const src=renderer.domElement,c=document.createElement("canvas");c.width=src.width;c.height=src.height;const x=c.getContext("2d");const g=x.createRadialGradient(c.width/2,c.height*0.38,10,c.width/2,c.height*0.38,Math.max(c.width,c.height)*0.75);g.addColorStop(0,"#fffcfd");g.addColorStop(1,"#f1dfe7");x.fillStyle=g;x.fillRect(0,0,c.width,c.height);x.drawImage(src,0,0);return c.toDataURL("image/jpeg",0.9)}
+function snapshot(){if(!hay3D())return THUMBS.get(thumbKey(B))||"";renderer.render(scene,camera);const src=renderer.domElement,c=document.createElement("canvas");c.width=src.width;c.height=src.height;const x=c.getContext("2d");const g=x.createRadialGradient(c.width/2,c.height*0.38,10,c.width/2,c.height*0.38,Math.max(c.width,c.height)*0.75);g.addColorStop(0,"#fffcfd");g.addColorStop(1,"#f1dfe7");x.fillStyle=g;x.fillRect(0,0,c.width,c.height);x.drawImage(src,0,0);return c.toDataURL("image/jpeg",0.9)}
 
 /* miniaturas de los ramos listos: las del catálogo de ejemplo vienen ya dibujadas en ramos/; las que cambia la florería
    se dibujan una vez y quedan guardadas en el equipo. El nombre del archivo sale de lo que lleva el ramo, así nunca muestra uno viejo. */
@@ -4754,6 +4760,7 @@ async function makeThumbs(list){
   const todo=[];
   for(const b of list){const k=thumbKey(b);if(THUMBS.has(k)||HACIENDO.has(k))continue;HACIENDO.add(k);const g=await MINI.lee(huella(thumbKey(b)));if(g){ponMini(b,g);HACIENDO.delete(k)}else todo.push(b)}
   if(!todo.length)return;
+  if(!hay3D())return;
   if(!thumbR){thumbR=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});thumbR.setPixelRatio(1);thumbR.setSize(420,420,false);setupRenderer(thumbR)}
   const sc=new THREE.Scene();const k=lightScene(sc,thumbR);
   const cam=new THREE.PerspectiveCamera(30,1,1,2000);
@@ -4882,7 +4889,7 @@ function renderResumen(){
   $("#vResumen").innerHTML=`<div class="page wrap stack">
    <button class="back" id="rBack">← Seguir armando</button>
    <h2 style="font-size:28px">Tu pedido</h2>
-   <img class="snap" alt="Tu ramo en 3D" src="${SNAP}">
+   ${SNAP?`<img class="snap" alt="Tu ramo en 3D" src="${SNAP}">`:""}
    <table class="lines">${c.lineas.map(l=>`<tr><td>${l.k==="flor"?`<b class="num">${l.n}</b> `:""}${esc(l.nombre)}${l.ahorro>0?`<div class="muted" style="font-size:12px">Ahorras ${soles(l.ahorro)} por docena</div>`:""}</td><td>${soles(l.precio)}</td></tr>`).join("")}<tr class="tot"><td>Total</td><td>${soles(c.total)}</td></tr></table>
    <form id="fPedido" class="stack" novalidate>
     <div class="seg" role="group" aria-label="Entrega"><button type="button" data-ent="recojo" aria-pressed="${ENTREGA==="recojo"}">Recojo en tienda</button><button type="button" data-ent="delivery" aria-pressed="${ENTREGA==="delivery"}">Delivery ${+t.delivery?"· "+soles(+t.delivery):""}</button></div>
@@ -4929,11 +4936,11 @@ $("#vResumen").addEventListener("submit",async e=>{
     <p style="margin:0">Envía el mensaje a ${esc(CAT.tienda.nombre)} por WhatsApp. Ahí te confirman el stock y la hora.</p>
     <a class="btn leaf" href="${wa}" target="_blank" rel="noopener" style="text-decoration:none;min-height:48px">Abrir WhatsApp con el mensaje</a>
     <button class="btn" id="btnCopyMsg">Copiar mensaje</button>
-    <button class="btn" id="btnFoto">Guardar foto del ramo</button>
+    ${SNAP&&!NO3D?`<button class="btn" id="btnFoto">Guardar foto del ramo</button>`:""}
     <p class="muted" style="font-size:12.5px;margin:0">Si WhatsApp no se abre, copia el mensaje y pégalo en el chat de la florería: <b class="num">${cel(CAT.tienda.whatsapp)}</b>.${ok?"":" No pudimos guardar el pedido en la florería; el mensaje lleva todo el detalle."}</p></div>
    ${CAT.tienda.yape?`<div class="box"><b>Pago</b><div class="copyline"><span class="muted">${esc(f.pPago==="Plin"?"Plin":"Yape")} a nombre de ${esc(CAT.tienda.titular)}:</span><span class="val num">${esc(CAT.tienda.yape)}</span><button class="btn sm" id="btnCopyYape">Copiar</button></div>
     <p class="muted" style="font-size:13px;margin:0">Paga cuando la florería te confirme y envía la captura al mismo chat.</p></div>`:`<div class="box"><b>Pago</b><p class="muted" style="margin:0">La florería te pasa los datos de pago por WhatsApp cuando confirme tu pedido.</p></div>`}
-   <img class="snap" alt="Tu ramo" src="${SNAP}">
+   ${SNAP?`<img class="snap" alt="Tu ramo" src="${SNAP}">`:""}
    <pre style="white-space:pre-wrap;font:13px/1.5 var(--f-body);background:var(--sunk);border-radius:12px;padding:12px;margin:0">${esc(p.msg)}</pre>
    <button class="btn ghost" id="btnOtra">Armar otro ramo</button></div>`;
   window.scrollTo(0,0);
