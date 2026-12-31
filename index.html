@@ -4941,7 +4941,7 @@ $("#vResumen").addEventListener("submit",async e=>{
    ${CAT.tienda.yape?`<div class="box"><b>Pago</b><div class="copyline"><span class="muted">${esc(f.pPago==="Plin"?"Plin":"Yape")} a nombre de ${esc(CAT.tienda.titular)}:</span><span class="val num">${esc(CAT.tienda.yape)}</span><button class="btn sm" id="btnCopyYape">Copiar</button></div>
     <p class="muted" style="font-size:13px;margin:0">Paga cuando la florería te confirme y envía la captura al mismo chat.</p></div>`:`<div class="box"><b>Pago</b><p class="muted" style="margin:0">La florería te pasa los datos de pago por WhatsApp cuando confirme tu pedido.</p></div>`}
    ${SNAP?`<img class="snap" alt="Tu ramo" src="${SNAP}">`:""}
-   <pre style="white-space:pre-wrap;font:13px/1.5 var(--f-body);background:var(--sunk);border-radius:12px;padding:12px;margin:0">${esc(p.msg)}</pre>
+   <pre style="white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 var(--f-body);background:var(--sunk);border-radius:12px;padding:12px;margin:0">${esc(p.msg)}</pre>
    <button class="btn ghost" id="btnOtra">Armar otro ramo</button></div>`;
   window.scrollTo(0,0);
 });
